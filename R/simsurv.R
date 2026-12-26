@@ -94,7 +94,9 @@
 #'   will be truncated at \code{maxt} and the event indicator (\code{"status"})
 #'   will be set to zero indicating that the individual was right-censored.
 #' @param nodes Integer specifying the number of quadrature nodes to use for
-#'   the Gauss-Kronrod quadrature. Can be 7, 11, or 15.
+#'   the numerical integration of the hazard function. Uses Gauss-Kronrod
+#'   quadrature when \code{nodes} is 7, 11, or 15 (the default), and
+#'   Gauss-Legendre quadrature for any other positive integer.
 #' @param interval The interval over which to search for the
 #'   \code{\link{uniroot}} corresponding to each simulated event time.
 #' @param rootsolver Character string specifying the function to use for
@@ -1120,16 +1122,22 @@ return_finite <- function(x) {
 min_double <- function() { -.Machine$double.xmax }
 max_double <- function() { .Machine$double.xmax }
 
-# Function to return standardised GK quadrature points and weights
+# Function to return standardised quadrature points and weights (Gauss-Kronrod
+# for 7, 11, or 15 nodes; Gauss-Legendre via Golub-Welsch for any other
+# positive integer)
 #
 # @param nodes The required number of quadrature nodes
 # @return A list with two named elements (points and weights) each
 #   of which is a numeric vector with length equal to the number of
 #   quadrature nodes
 get_quadpoints <- function(nodes = 15) {
-  if (!is.numeric(nodes) || (length(nodes) > 1L)) {
+  if (!is.numeric(nodes) || (length(nodes) != 1L)) {
     stop("'nodes' should be a numeric vector of length 1.")
-  } else if (nodes == 15) {
+  }
+  if (is.na(nodes) || !is.finite(nodes) || (nodes < 1) || (nodes != floor(nodes))) {
+    stop("'nodes' should be a positive integer.")
+  }
+  if (nodes == 15) {
     list(
       points = c(
         -0.991455371120812639207,
@@ -1207,5 +1215,20 @@ get_quadpoints <- function(nodes = 15) {
         0.401397414775962222905,
         0.268488089868333440729,
         0.104656226026467265194))
-  } else stop("'nodes' must be either 7, 11 or 15.")
+  } else if (nodes == 1) {
+    list(points = 0, weights = 2)
+  } else {
+    # Golub-Welsch algorithm for Gauss-Legendre quadrature on [-1, 1]
+    k <- seq_len(nodes - 1L)
+    beta <- k / sqrt(4 * k^2 - 1)
+    J <- matrix(0, nrow = nodes, ncol = nodes)
+    J[cbind(k, k + 1L)] <- beta
+    J[cbind(k + 1L, k)] <- beta
+    eig <- eigen(J, symmetric = TRUE)
+    ord <- order(eig$values)
+    list(
+      points = eig$values[ord],
+      weights = 2 * (eig$vectors[1L, ord]^2)
+    )
+  }
 }
