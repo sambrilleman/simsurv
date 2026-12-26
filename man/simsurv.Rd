@@ -128,7 +128,9 @@ if \code{idvar = NULL} then each row of \code{x} (and \code{betas} if it is
 supplied as a data frame) is assumed to correspond to a different individual.}
 
 \item{nodes}{Integer specifying the number of quadrature nodes to use for
-the Gauss-Kronrod quadrature. Can be 7, 11, or 15.}
+the numerical integration of the hazard function. Uses Gauss-Kronrod
+quadrature when \code{nodes} is 7, 11, or 15 (the default), and
+Gauss-Legendre quadrature for any other positive integer.}
 
 \item{maxt}{The maximum event time. For simulated event times greater than
 \code{maxt}, the event time (\code{"eventtime"}) returned in the data frame
